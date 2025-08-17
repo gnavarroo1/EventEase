@@ -1,0 +1,66 @@
+﻿@using EventEase.Services
+@inject IUserSessionService UserSession
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/">
+            <i class="bi bi-calendar-event me-2"></i>EventEase
+        </a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
+                <i class="bi bi-house-door me-2"></i>Home
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/events" Match="NavLinkMatch.Prefix">
+                <i class="bi bi-calendar-event me-2"></i>Events
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/my-events">
+                <i class="bi bi-person-check me-2"></i>My Events
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/register">
+                <i class="bi bi-plus-circle me-2"></i>Create Event
+            </NavLink>
+        </div>
+        
+        <!-- Session Tracker Simple -->
+        @{
+            var session = UserSession.GetSession();
+        }
+        @if (!string.IsNullOrEmpty(session.UserName) || session.ViewedEvents.Any())
+        {
+            <hr class="text-light mx-3" />
+            <div class="nav-item px-3 small text-light">
+                @if (!string.IsNullOrEmpty(session.UserName))
+                {
+                    <div><i class="bi bi-person me-1"></i>@session.UserName</div>
+                }
+                <div><i class="bi bi-eye me-1"></i>Viewed: @session.ViewedEvents.Count</div>
+                <div><i class="bi bi-check-circle me-1"></i>Registered: @session.RegisteredEvents.Count</div>
+            </div>
+        }
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+}

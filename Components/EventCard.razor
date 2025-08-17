@@ -1,0 +1,78 @@
+@using EventEase.Data.Models
+@using System.Globalization
+
+<div class="event-card">
+    <div class="event-image">
+        @if (!string.IsNullOrEmpty(Event.ImageUrl))
+        {
+            <img src="@Event.ImageUrl" alt="@Event.Title" class="img-fluid" />
+        }
+        else
+        {
+            <div class="placeholder-image">
+                <i class="bi bi-calendar-event"></i>
+            </div>
+        }
+    </div>
+    
+    <div class="event-content">
+        <div class="event-category">
+            @Event.Category
+        </div>
+        
+        <h3>@Event.Title</h3>
+        
+        <p class="event-description">@Event.Description</p>
+        
+        <div class="event-details">
+            <div class="detail-item">
+                <i class="bi bi-calendar3"></i>
+                <span>@GetFormattedDate(Event.Date)</span>
+            </div>
+            
+            <div class="detail-item">
+                <i class="bi bi-geo-alt"></i>
+                <span>@Event.Location</span>
+            </div>
+            
+            <div class="detail-item">
+                <i class="bi bi-people"></i>
+                <span>@Event.CurrentAttendees / @Event.MaxAttendees attendees</span>
+            </div>
+        </div>
+        
+        <div class="event-status">
+            <span class="status-badge @GetStatusClass()">
+                @GetStatusText()
+            </span>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public Event Event { get; set; } = new();
+    
+    private string GetStatusClass()
+    {
+        if (Event.IsFull)
+            return "status-full";
+        if (Event.IsUpcoming)
+            return "status-available";
+        return "status-ended";
+    }
+    
+    private string GetStatusText()
+    {
+        if (Event.IsFull)
+            return "Full";
+        if (Event.IsUpcoming)
+            return "Available";
+        return "Ended";
+    }
+    
+    private string GetFormattedDate(DateTime date)
+    {
+        return date.ToString("dddd, MMMM dd, yyyy", CultureInfo.CreateSpecificCulture("en-US"));
+    }
+}

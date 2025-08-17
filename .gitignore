@@ -1,0 +1,66 @@
+# .gitignore para proyecto ASP.NET Core Blazor Server
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build
+bin/
+obj/
+
+# Paquetes NuGet
+*.nupkg
+project.lock.json
+
+# Configuración de entorno
+appsettings.*.json
+secrets.json
+
+# Base de datos
+*.db
+*.sqlite
+
+# Logs
+*.log
+
+# Resultados de pruebas y cobertura
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+
+# Sistema
+Thumbs.db
+.DS_Store
+
+# Rider
+.idea/
+*.iml
+
+# VS Code
+.vscode/
+
+# Archivos temporales
+*.swp
+*.tmp
+
+# Publicación
+publish/
+
+# Node/npm
+node_modules/
+
+# Python (notebooks)
+__pycache__/
+*.pyc
+
+# Otros
+*.bak
+*.old
+
+# Entorno
+.env
+.env.*

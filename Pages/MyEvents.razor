@@ -1,0 +1,208 @@
+@page "/my-events"
+@inject IEventService EventService
+@inject IUserSessionService UserSession
+
+<PageTitle>My Events - EventEase</PageTitle>
+
+<div class="container">
+    <div class="hero-section">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-8 mx-auto text-center">
+                    <h1><i class="bi bi-person-check me-3"></i>My Events</h1>
+                    <p class="lead">Track your registered and viewed events</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- User Info -->
+        @if (!string.IsNullOrEmpty(session.UserName))
+        {
+            <div class="alert alert-info mb-4">
+                <h5><i class="bi bi-person me-2"></i>Welcome back, @session.UserName!</h5>
+                <p class="mb-0">
+                    <small>
+                        Session started: @session.SessionStart.ToString("MMM dd, yyyy 'at' h:mm tt")
+                    </small>
+                </p>
+            </div>
+        }
+
+        <!-- Registered Events -->
+        @if (registeredEvents.Any())
+        {
+            <div class="mb-5">
+                <h2 class="section-title">
+                    <i class="bi bi-check-circle"></i>
+                    Registered Events (@registeredEvents.Count)
+                </h2>
+                <div class="row">
+                    @foreach (var evt in registeredEvents)
+                    {
+                        <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="position-relative">
+                                <EventCard Event="evt" />
+                                <div class="card-actions mt-3">
+                                    <a href="/events/@evt.Id" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-eye me-1"></i>View Details
+                                    </a>
+                                    <span class="badge bg-success ms-2">
+                                        <i class="bi bi-check-circle me-1"></i>Registered
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-secondary mb-4">
+                <h5><i class="bi bi-info-circle me-2"></i>No Registered Events</h5>
+                <p>You haven't registered for any events yet.</p>
+                <a href="/events" class="btn btn-primary">
+                    <i class="bi bi-calendar-event me-2"></i>Browse Events
+                </a>
+            </div>
+        }
+
+        <!-- Recently Viewed Events -->
+        @if (viewedEvents.Any())
+        {
+            <div class="mb-5">
+                <h2 class="section-title">
+                    <i class="bi bi-eye"></i>
+                    Recently Viewed (@viewedEvents.Count)
+                </h2>
+                <div class="row">
+                    @foreach (var evt in viewedEvents.Take(6))
+                    {
+                        <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="position-relative">
+                                <EventCard Event="evt" />
+                                <div class="card-actions mt-3">
+                                    <a href="/events/@evt.Id" class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-eye me-1"></i>View Again
+                                    </a>
+                                    @if (!evt.IsFull && !registeredEvents.Any(r => r.Id == evt.Id))
+                                    {
+                                        <a href="/events/@evt.Id/register" class="btn btn-success btn-sm">
+                                            <i class="bi bi-plus-circle me-1"></i>Register
+                                        </a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- Activity Summary -->
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="bi bi-eye text-info" style="font-size: 2rem;"></i>
+                        <h3 class="mt-2 mb-0">@session.ViewedEvents.Count</h3>
+                        <p class="text-muted">Events Viewed</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="bi bi-check-circle text-success" style="font-size: 2rem;"></i>
+                        <h3 class="mt-2 mb-0">@session.RegisteredEvents.Count</h3>
+                        <p class="text-muted">Events Registered</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="bi bi-clock text-warning" style="font-size: 2rem;"></i>
+                        <h3 class="mt-2 mb-0">@GetSessionDuration()</h3>
+                        <p class="text-muted">Session Time</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!session.ViewedEvents.Any() && !session.RegisteredEvents.Any())
+        {
+            <div class="text-center py-5">
+                <div class="alert alert-info">
+                    <h4><i class="bi bi-info-circle me-2"></i>Start Your Journey!</h4>
+                    <p>Browse events to see your activity tracked here.</p>
+                    <a href="/events" class="btn btn-primary btn-lg">
+                        <i class="bi bi-calendar-event me-2"></i>Explore Events
+                    </a>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private bool loading = true;
+    private List<Event> registeredEvents = new();
+    private List<Event> viewedEvents = new();
+    private UserSession session => UserSession.GetSession();
+    
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var session = UserSession.GetSession();
+            
+            // Cargar eventos registrados
+            if (session.RegisteredEvents.Any())
+            {
+                var allEvents = await EventService.GetAllEventsAsync();
+                registeredEvents = allEvents.Where(e => session.RegisteredEvents.Contains(e.Id)).ToList();
+            }
+            
+            // Cargar eventos vistos (excluir los ya registrados)
+            if (session.ViewedEvents.Any())
+            {
+                var allEvents = await EventService.GetAllEventsAsync();
+                viewedEvents = allEvents.Where(e => session.ViewedEvents.Contains(e.Id) && 
+                                               !session.RegisteredEvents.Contains(e.Id)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading my events: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+    
+    private string GetSessionDuration()
+    {
+        var duration = DateTime.Now - UserSession.GetSession().SessionStart;
+        if (duration.TotalMinutes < 1)
+            return "Just now";
+        else if (duration.TotalHours < 1)
+            return $"{(int)duration.TotalMinutes}m";
+        else if (duration.TotalDays < 1)
+            return $"{(int)duration.TotalHours}h {(int)duration.Minutes}m";
+        else
+            return $"{(int)duration.TotalDays}d";
+    }
+}

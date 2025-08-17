@@ -1,0 +1,250 @@
+@page "/events/{EventId:int}/register"
+@using System.ComponentModel.DataAnnotations
+@using EventEase.Data.Models
+@using EventEase.Services
+@inject IEventService EventService
+@inject IUserSessionService UserSession
+@inject NavigationManager Navigation
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            @if (isLoading)
+            {
+                <div class="text-center">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            }
+            else if (evento == null)
+            {
+                <div class="alert alert-warning">
+                    <h4>Event Not Found</h4>
+                    <p>The event you're trying to register for doesn't exist.</p>
+                    <a href="/events" class="btn btn-primary">Back to Events</a>
+                </div>
+            }
+            else if (evento.IsFull)
+            {
+                <div class="alert alert-danger">
+                    <h4>Event Full</h4>
+                    <p>Sorry, this event is already full. Registration is no longer available.</p>
+                    <a href="/events/@EventId" class="btn btn-primary">Back to Event</a>
+                </div>
+            }
+            else if (!evento.IsUpcoming)
+            {
+                <div class="alert alert-warning">
+                    <h4>Event Ended</h4>
+                    <p>This event has already ended. Registration is no longer available.</p>
+                    <a href="/events/@EventId" class="btn btn-primary">Back to Event</a>
+                </div>
+            }
+            else
+            {
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="/events">Events</a></li>
+                        <li class="breadcrumb-item"><a href="/events/@EventId">@evento.Title</a></li>
+                        <li class="breadcrumb-item active">Registration</li>
+                    </ol>
+                </nav>
+
+                <h2>Event Registration</h2>
+                <h4>@evento.Title</h4>
+                
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h6>Event Details</h6>
+                        <p><strong>Date:</strong> @evento.Date.ToString("dddd, MMMM dd, yyyy 'at' h:mm tt")</p>
+                        <p><strong>Location:</strong> @evento.Location</p>
+                        <p><strong>Available Spots:</strong> @(evento.MaxAttendees - evento.CurrentAttendees) remaining</p>
+                    </div>
+                </div>
+
+                @if (registrationSuccess)
+                {
+                    <div class="alert alert-success">
+                        <h4>Registration Successful!</h4>
+                        <p>Thank you for registering. You will receive a confirmation email shortly.</p>
+                        <a href="/events" class="btn btn-primary">Back to Events</a>
+                    </div>
+                }
+                else
+                {
+                    <EditForm Model="registration" OnSubmit="HandleSubmit">
+                        @if (!string.IsNullOrEmpty(errorMessage))
+                        {
+                            <div class="alert alert-danger">
+                                @errorMessage
+                            </div>
+                        }
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">First Name*:</label>
+                                <InputText @bind-Value="registration.FirstName" class="form-control" placeholder="Enter your first name" />
+                                @if (showValidation && string.IsNullOrWhiteSpace(registration.FirstName))
+                                {
+                                    <div class="text-danger">First name is required</div>
+                                }
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Last Name*:</label>
+                                <InputText @bind-Value="registration.LastName" class="form-control" placeholder="Enter your last name" />
+                                @if (showValidation && string.IsNullOrWhiteSpace(registration.LastName))
+                                {
+                                    <div class="text-danger">Last name is required</div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Email*:</label>
+                            <InputText @bind-Value="registration.Email" class="form-control" type="email" placeholder="Enter your email address" />
+                            @if (showValidation && string.IsNullOrWhiteSpace(registration.Email))
+                            {
+                                <div class="text-danger">Email is required</div>
+                            }
+                            else if (showValidation && !IsValidEmail(registration.Email))
+                            {
+                                <div class="text-danger">Please enter a valid email address</div>
+                            }
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Phone:</label>
+                            <InputText @bind-Value="registration.Phone" class="form-control" placeholder="Enter your phone number" />
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Company:</label>
+                                <InputText @bind-Value="registration.Company" class="form-control" placeholder="Enter your company" />
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Position:</label>
+                                <InputText @bind-Value="registration.Position" class="form-control" placeholder="Enter your position" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Special Requirements:</label>
+                            <InputTextArea @bind-Value="registration.SpecialRequirements" class="form-control" rows="3" 
+                                         placeholder="Any dietary restrictions, accessibility needs, or other requirements" />
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                                @if (isSubmitting)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                    <text>Registering...</text>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-person-plus me-2"></i>
+                                    <text>Complete Registration</text>
+                                }
+                            </button>
+                            <a href="/events/@EventId" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </EditForm>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event? evento;
+    private Registration registration = new();
+    private bool isLoading = true;
+    private bool showValidation = false;
+    private bool registrationSuccess = false;
+    private bool isSubmitting = false;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            evento = await EventService.GetEventByIdAsync(EventId);
+            if (evento != null)
+            {
+                registration.EventId = evento.Id;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading event: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        showValidation = true;
+        errorMessage = string.Empty;
+
+        if (!IsValidForm())
+            return;
+
+        isSubmitting = true;
+
+        try
+        {
+            await EventService.RegisterForEventAsync(registration);
+            
+            // Registrar evento como registrado y actualizar sesión
+            UserSession.AddRegisteredEvent(EventId);
+            UserSession.SetUserInfo($"{registration.FirstName} {registration.LastName}", registration.Email);
+            
+            registrationSuccess = true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred while processing your registration. Please try again.";
+            Console.WriteLine($"Registration error: {ex.Message}");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private bool IsValidForm()
+    {
+        return !string.IsNullOrWhiteSpace(registration.FirstName) &&
+               !string.IsNullOrWhiteSpace(registration.LastName) &&
+               !string.IsNullOrWhiteSpace(registration.Email) &&
+               IsValidEmail(registration.Email);
+    }
+
+    private bool IsValidEmail(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        try
+        {
+            var addr = new System.Net.Mail.MailAddress(email);
+            return addr.Address == email;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}

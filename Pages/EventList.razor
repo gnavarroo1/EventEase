@@ -1,0 +1,205 @@
+@page "/events"
+@using EventEase.Data.Models
+@using EventEase.Services
+@inject IEventService EventService
+
+<PageTitle>Events - EventEase</PageTitle>
+
+<!-- Hero Section -->
+<div class="hero-section">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-8 mx-auto text-center">
+                <h1><i class="bi bi-calendar-event me-3"></i>Discover Events</h1>
+                <p class="lead">Find and join amazing events happening in your community</p>
+                <a href="/register" class="btn btn-light btn-lg">
+                    <i class="bi bi-plus-circle me-2"></i>Create Event
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    @if (loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        @if (upcomingEvents.Any())
+        {
+            <!-- Upcoming Events Section -->
+            <div class="mb-5">
+                <h2 class="section-title">
+                    <i class="bi bi-calendar-plus"></i>
+                    Upcoming Events (@upcomingEvents.Count)
+                </h2>
+                <div class="row">
+                    @foreach (var evt in PaginatedUpcomingEvents)
+                    {
+                        <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="position-relative">
+                                <EventCard Event="evt" />
+                                <div class="card-actions mt-3">
+                                    <a href="/events/@evt.Id" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-eye me-1"></i>View Details
+                                    </a>
+                                    @if (!evt.IsFull)
+                                    {
+                                        <a href="/events/@evt.Id/register" class="btn btn-success btn-sm">
+                                            <i class="bi bi-plus-circle me-1"></i>Register
+                                        </a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                
+                <!-- Paginación para eventos próximos -->
+                @if (TotalUpcomingPages > 1)
+                {
+                    <nav aria-label="Upcoming events pagination">
+                        <ul class="pagination justify-content-center">
+                            <li class="page-item @(currentUpcomingPage == 1 ? "disabled" : "")">
+                                <button class="page-link" @onclick="() => GoToUpcomingPage(currentUpcomingPage - 1)">Previous</button>
+                            </li>
+                            @for (int i = 1; i <= TotalUpcomingPages; i++)
+                            {
+                                int pageNum = i;
+                                <li class="page-item @(currentUpcomingPage == pageNum ? "active" : "")">
+                                    <button class="page-link" @onclick="() => GoToUpcomingPage(pageNum)">@pageNum</button>
+                                </li>
+                            }
+                            <li class="page-item @(currentUpcomingPage == TotalUpcomingPages ? "disabled" : "")">
+                                <button class="page-link" @onclick="() => GoToUpcomingPage(currentUpcomingPage + 1)">Next</button>
+                            </li>
+                        </ul>
+                    </nav>
+                }
+            </div>
+        }
+        
+        @if (pastEvents.Any())
+        {
+            <!-- Past Events Section -->
+            <div class="mb-5">
+                <h2 class="section-title">
+                    <i class="bi bi-archive"></i>
+                    Past Events (@pastEvents.Count)
+                </h2>
+                <div class="row">
+                    @foreach (var evt in PaginatedPastEvents)
+                    {
+                        <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="position-relative">
+                                <EventCard Event="evt" />
+                                <div class="card-actions mt-3">
+                                    <a href="/events/@evt.Id" class="btn btn-outline-secondary btn-sm">
+                                        <i class="bi bi-eye me-1"></i>View Details
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                
+                <!-- Paginación para eventos pasados -->
+                @if (TotalPastPages > 1)
+                {
+                    <nav aria-label="Past events pagination">
+                        <ul class="pagination justify-content-center">
+                            <li class="page-item @(currentPastPage == 1 ? "disabled" : "")">
+                                <button class="page-link" @onclick="() => GoToPastPage(currentPastPage - 1)">Previous</button>
+                            </li>
+                            @for (int i = 1; i <= TotalPastPages; i++)
+                            {
+                                int pageNum = i;
+                                <li class="page-item @(currentPastPage == pageNum ? "active" : "")">
+                                    <button class="page-link" @onclick="() => GoToPastPage(pageNum)">@pageNum</button>
+                                </li>
+                            }
+                            <li class="page-item @(currentPastPage == TotalPastPages ? "disabled" : "")">
+                                <button class="page-link" @onclick="() => GoToPastPage(currentPastPage + 1)">Next</button>
+                            </li>
+                        </ul>
+                    </nav>
+                }
+            </div>
+        }
+        
+        @if (!upcomingEvents.Any() && !pastEvents.Any())
+        {
+            <div class="text-center py-5">
+                <div class="alert alert-info" role="alert">
+                    <h4 class="alert-heading"><i class="bi bi-info-circle me-2"></i>No Events Found</h4>
+                    <p>There are currently no events available. Check back later or create your own event!</p>
+                    <hr>
+                    <a href="/register" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-2"></i>Create First Event
+                    </a>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private bool loading = true;
+    private List<Event> upcomingEvents = new();
+    private List<Event> pastEvents = new();
+    private const int PageSize = 6; // Mostrar 6 eventos por página
+    private int currentUpcomingPage = 1;
+    private int currentPastPage = 1;
+    
+    // Propiedades calculadas para paginación
+    private List<Event> PaginatedUpcomingEvents => 
+        upcomingEvents.Skip((currentUpcomingPage - 1) * PageSize).Take(PageSize).ToList();
+    
+    private List<Event> PaginatedPastEvents => 
+        pastEvents.Skip((currentPastPage - 1) * PageSize).Take(PageSize).ToList();
+    
+    private int TotalUpcomingPages => (int)Math.Ceiling((double)upcomingEvents.Count / PageSize);
+    private int TotalPastPages => (int)Math.Ceiling((double)pastEvents.Count / PageSize);
+    
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var events = await EventService.GetAllEventsAsync();
+            var now = DateTime.Now;
+            
+            upcomingEvents = events.Where(e => e.Date >= now).OrderBy(e => e.Date).ToList();
+            pastEvents = events.Where(e => e.Date < now).OrderByDescending(e => e.Date).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading events: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+    
+    private void GoToUpcomingPage(int page)
+    {
+        if (page >= 1 && page <= TotalUpcomingPages)
+        {
+            currentUpcomingPage = page;
+        }
+    }
+    
+    private void GoToPastPage(int page)
+    {
+        if (page >= 1 && page <= TotalPastPages)
+        {
+            currentPastPage = page;
+        }
+    }
+}

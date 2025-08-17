@@ -1,0 +1,166 @@
+@page "/events/{EventId:int}"
+@using EventEase.Components
+@using EventEase.Data.Models
+@using EventEase.Services
+@inject IEventService EventService
+@inject IUserSessionService UserSession
+@inject NavigationManager Navigation
+
+<div class="container">
+    @if (isLoading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (evento != null)
+    {
+        <div class="row">
+            <div class="col-12">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="/events">Events</a></li>
+                        <li class="breadcrumb-item active">@evento.Title</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-8">
+                <h2>@evento.Title</h2>
+                
+                @if (!string.IsNullOrEmpty(evento.ImageUrl))
+                {
+                    <img src="@evento.ImageUrl" alt="@evento.Title" class="img-fluid rounded mb-4" />
+                }
+
+                <div class="event-info">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong><i class="bi bi-calendar3 me-2"></i>Date & Time:</strong>
+                            <p>@evento.Date.ToString("dddd, MMMM dd, yyyy 'at' h:mm tt")</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong><i class="bi bi-geo-alt me-2"></i>Location:</strong>
+                            <p>@evento.Location</p>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong><i class="bi bi-people me-2"></i>Capacity:</strong>
+                            <p>@evento.CurrentAttendees / @evento.MaxAttendees attendees</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong><i class="bi bi-tag me-2"></i>Category:</strong>
+                            <p>@evento.Category</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="event-description">
+                    <h4>About This Event</h4>
+                    <p>@evento.Description</p>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Registration</h5>
+                        
+                        <div class="mb-3">
+                            <span class="badge @GetStatusBadgeClass() fs-6">@GetStatusText()</span>
+                        </div>
+
+                        @if (!evento.IsFull && evento.IsUpcoming)
+                        {
+                            <a href="/events/@evento.Id/register" class="btn btn-primary w-100 mb-2">
+                                <i class="bi bi-person-plus me-2"></i>Register Now
+                            </a>
+                        }
+                        else if (evento.IsFull)
+                        {
+                            <button class="btn btn-secondary w-100 mb-2" disabled>
+                                <i class="bi bi-person-x me-2"></i>Event Full
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-outline-secondary w-100 mb-2" disabled>
+                                <i class="bi bi-clock-history me-2"></i>Event Ended
+                            </button>
+                        }
+
+                        <a href="/events" class="btn btn-outline-primary w-100">
+                            <i class="bi bi-arrow-left me-2"></i>Back to Events
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-warning">
+            <h4>Event Not Found</h4>
+            <p>The event you're looking for doesn't exist or has been removed.</p>
+            <a href="/events" class="btn btn-primary">Back to Events</a>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event? evento;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            evento = await EventService.GetEventByIdAsync(EventId);
+            
+            // Registrar evento como visto
+            if (evento != null)
+            {
+                UserSession.AddViewedEvent(EventId);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading event: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetStatusBadgeClass()
+    {
+        if (evento == null) return "bg-secondary";
+        
+        if (evento.IsFull)
+            return "bg-danger";
+        if (evento.IsUpcoming)
+            return "bg-success";
+        return "bg-secondary";
+    }
+
+    private string GetStatusText()
+    {
+        if (evento == null) return "Unknown";
+        
+        if (evento.IsFull)
+            return "Full";
+        if (evento.IsUpcoming)
+            return "Available";
+        return "Ended";
+    }
+}

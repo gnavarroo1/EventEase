@@ -1,0 +1,126 @@
+﻿@page "/"
+@using EventEase.Data.Models
+@using EventEase.Services
+@inject IEventService EventService
+
+<PageTitle>EventEase - Welcome</PageTitle>
+
+<!-- Hero Section -->
+<div class="hero-section">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-8 mx-auto text-center">
+                <h1><i class="bi bi-calendar-event me-3"></i>Welcome to EventEase</h1>
+                <p class="lead">Your platform for discovering, creating, and managing amazing events</p>
+                <div class="d-flex gap-3 justify-content-center flex-wrap">
+                    <a href="/events" class="btn btn-light btn-lg">
+                        <i class="bi bi-calendar-event me-2"></i>Browse Events
+                    </a>
+                    <a href="/register" class="btn btn-outline-light btn-lg">
+                        <i class="bi bi-plus-circle me-2"></i>Create Event
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Featured Events Section -->
+    @if (loading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (featuredEvents.Any())
+    {
+        <div class="mb-5">
+            <h2 class="section-title">
+                <i class="bi bi-star"></i>
+                Featured Events
+            </h2>
+            <div class="row">
+                @foreach (var evt in featuredEvents)
+                {
+                    <div class="col-md-6 col-lg-4 mb-4">
+                        <div class="position-relative">
+                            <EventCard Event="evt" />
+                            <div class="card-actions mt-3">
+                                <a href="/events/@evt.Id" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-eye me-1"></i>View Details
+                                </a>
+                                @if (!evt.IsFull)
+                                {
+                                    <a href="/events/@evt.Id/register" class="btn btn-success btn-sm">
+                                        <i class="bi bi-plus-circle me-1"></i>Register
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="text-center">
+                <a href="/events" class="btn btn-outline-primary btn-lg">
+                    <i class="bi bi-arrow-right me-2"></i>View All Events
+                </a>
+            </div>
+        </div>
+    }
+
+    <!-- Features Section -->
+    <div class="row py-5">
+        <div class="col-lg-4 mb-4">
+            <div class="text-center">
+                <i class="bi bi-calendar-event text-primary" style="font-size: 3rem;"></i>
+                <h3 class="h5 mt-3">Discover Events</h3>
+                <p class="text-muted">Browse through a wide variety of events happening in your community</p>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="text-center">
+                <i class="bi bi-plus-circle text-primary" style="font-size: 3rem;"></i>
+                <h3 class="h5 mt-3">Create Events</h3>
+                <p class="text-muted">Organize your own events and invite people to join your community</p>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="text-center">
+                <i class="bi bi-people text-primary" style="font-size: 3rem;"></i>
+                <h3 class="h5 mt-3">Connect & Network</h3>
+                <p class="text-muted">Meet like-minded people and expand your professional and social network</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool loading = true;
+    private List<Event> featuredEvents = new();
+    
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var allEvents = await EventService.GetAllEventsAsync();
+            var upcomingEvents = allEvents.Where(e => e.Date >= DateTime.Now).OrderBy(e => e.Date);
+            
+            // Show up to 3 featured events (upcoming events with highest attendance)
+            featuredEvents = upcomingEvents
+                .OrderByDescending(e => e.CurrentAttendees)
+                .Take(3)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading featured events: {ex.Message}");
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}
